@@ -26,6 +26,36 @@ pub struct Checks {
 pub struct ReadyResponse {
     pub status: &'static str,
     pub checks: Checks,
+    #[serde(rename = "async", skip_serializing_if = "Option::is_none")]
+    pub async_stats: Option<AsyncStats>,
+}
+
+#[derive(Serialize)]
+pub struct AsyncStats {
+    pub outbox_pending: i64,
+    pub outbox_published: i64,
+    pub processed: i64,
+}
+
+async fn async_stats(state: &AppState) -> Option<AsyncStats> {
+    let future = async {
+        sqlx::query_as::<_, (i64, i64, i64)>(
+            "SELECT \
+             (SELECT COUNT(*) FROM outbox_events WHERE status='pending'), \
+             (SELECT COUNT(*) FROM outbox_events WHERE status='published'), \
+             (SELECT COUNT(*) FROM processed_events)",
+        )
+        .fetch_one(&state.db)
+        .await
+    };
+    match tokio::time::timeout(Duration::from_secs(2), future).await {
+        Ok(Ok((outbox_pending, outbox_published, processed))) => Some(AsyncStats {
+            outbox_pending,
+            outbox_published,
+            processed,
+        }),
+        _ => None,
+    }
 }
 
 async fn check_postgres(state: &AppState) -> bool {
@@ -79,6 +109,11 @@ pub async fn ready(State(state): State<AppState>) -> (StatusCode, Json<ReadyResp
         check_rabbitmq(&state)
     );
     let ready = pg_up && redis_up && rabbit_up;
+    let async_stats = if pg_up {
+        async_stats(&state).await
+    } else {
+        None
+    };
     let response = ReadyResponse {
         status: if ready { "ready" } else { "degraded" },
         checks: Checks {
@@ -86,6 +121,7 @@ pub async fn ready(State(state): State<AppState>) -> (StatusCode, Json<ReadyResp
             redis: if redis_up { "up" } else { "down" },
             rabbitmq: if rabbit_up { "up" } else { "down" },
         },
+        async_stats,
     };
     (
         if ready {

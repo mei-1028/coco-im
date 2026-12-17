@@ -72,6 +72,9 @@ async fn health_and_auth_flow_against_real_dependencies() {
     for dep in ["postgres", "redis", "rabbitmq"] {
         assert_eq!(ready_json["checks"][dep], "up", "dependency {dep}");
     }
+    for stat in ["outbox_pending", "outbox_published", "processed"] {
+        assert!(ready_json["async"][stat].is_i64(), "async counter {stat}");
+    }
 
     // ---- register ----
     let suffix = Uuid::new_v4().simple().to_string();

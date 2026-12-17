@@ -2,6 +2,11 @@ pub mod auth;
 pub mod config;
 pub mod db;
 pub mod error;
+pub mod hub;
+pub mod messages;
+pub mod models;
+pub mod outbox;
+pub mod presence;
 pub mod routes;
 pub mod state;
 
@@ -11,7 +16,7 @@ use axum::{
     Router,
     extract::DefaultBodyLimit,
     http::{HeaderValue, Method, header},
-    routing::{get, patch, post},
+    routing::{delete, get, patch, post},
 };
 use tower_http::{
     cors::{AllowOrigin, CorsLayer},
@@ -74,6 +79,52 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/auth/login", post(routes::auth::login))
         .route("/api/v1/me", get(routes::auth::get_me))
         .route("/api/v1/me", patch(routes::auth::patch_me))
+        .route("/api/v1/users/search", get(routes::im::search_user))
+        .route(
+            "/api/v1/friend-requests",
+            post(routes::im::create_friend_request).get(routes::im::list_friend_requests),
+        )
+        .route(
+            "/api/v1/friend-requests/{id}/accept",
+            post(routes::im::accept_friend_request),
+        )
+        .route(
+            "/api/v1/friend-requests/{id}/reject",
+            post(routes::im::reject_friend_request),
+        )
+        .route("/api/v1/friends", get(routes::im::list_friends))
+        .route(
+            "/api/v1/friends/{user_id}",
+            delete(routes::im::delete_friend),
+        )
+        .route("/api/v1/groups", post(routes::im::create_group))
+        .route("/api/v1/conversations", get(routes::im::list_conversations))
+        .route(
+            "/api/v1/conversations/{id}/members",
+            get(routes::im::list_members).post(routes::im::add_member),
+        )
+        .route(
+            "/api/v1/conversations/{id}/members/{user_id}",
+            delete(routes::im::remove_member),
+        )
+        .route(
+            "/api/v1/conversations/{id}/leave",
+            post(routes::im::leave_group),
+        )
+        .route(
+            "/api/v1/conversations/{id}/transfer",
+            post(routes::im::transfer_group),
+        )
+        .route(
+            "/api/v1/conversations/{id}/read",
+            post(routes::im::mark_read),
+        )
+        .route(
+            "/api/v1/conversations/{id}/messages",
+            get(routes::im::get_messages).post(routes::im::post_message),
+        )
+        .route("/api/v1/presence", get(routes::im::query_presence))
+        .route("/api/v1/ws", get(routes::ws::upgrade))
         .layer(DefaultBodyLimit::max(32 * 1024))
         .layer(cors)
         .layer(trace)
@@ -85,11 +136,15 @@ pub async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let config = AppConfig::from_env()?;
     let bind = config.bind;
     let state = AppState::connect(config).await?;
+    let workers = state.spawn_workers();
     let listener = tokio::net::TcpListener::bind(bind).await?;
     tracing::info!(%bind, "coco-im-server listening");
     axum::serve(listener, build_router(state))
         .with_graceful_shutdown(shutdown_signal())
         .await?;
+    for worker in workers {
+        worker.abort();
+    }
     tracing::info!("coco-im-server stopped");
     Ok(())
 }
