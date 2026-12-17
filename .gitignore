@@ -1,0 +1,31 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.local
+*.pem
+*.key
+
+# Rust
+/server/target/
+**/*.rs.bk
+
+# Node / Electron
+/client/node_modules/
+/client/dist/
+/client/dist-electron/
+/client/out/
+/client/release/
+/client/test-results/
+/client/playwright-report/
+/client/coverage/
+**/.vite/
+**/*.tsbuildinfo
+
+# Runtime artifacts
+*.log
+*.pid
+/tmp/
+/e2e-artifacts/
+.DS_Store
+Thumbs.db
