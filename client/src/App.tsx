@@ -32,7 +32,7 @@ function readServerUrl(): string {
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(() => readSession());
-  const [initialServerUrl] = useState(readServerUrl);
+  const [initialServerUrl, setInitialServerUrl] = useState(readServerUrl);
   const [restoring, setRestoring] = useState(() => session !== null);
 
   const clearSession = useCallback(() => {
@@ -76,6 +76,7 @@ export default function App() {
       sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
       localStorage.setItem(SERVER_KEY, serverUrl);
     } catch { /* private mode can deny storage; in-memory session still works */ }
+    setInitialServerUrl(serverUrl);
     setSession(next);
   }
 

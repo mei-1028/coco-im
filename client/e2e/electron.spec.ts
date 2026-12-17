@@ -111,6 +111,38 @@ test('two real Electron clients register, befriend, chat live, and recover a mis
     await sendChat(b.page, '收到了 Alice，实时通道很顺畅');
     await expect(a.page.getByTestId('message-list').getByText('收到了 Alice，实时通道很顺畅', { exact: true })).toBeVisible();
 
+    // Create a real group through the dialog, selecting Alice's friend Bob.
+    // Both members then exchange messages in the group room in real time.
+    const groupName = '可可小队';
+    await a.page.getByRole('button', { name: '发起群聊' }).click();
+    const groupDialog = a.page.getByRole('dialog', { name: '发起群聊' });
+    await groupDialog.getByLabel('群名称').fill(groupName);
+    await groupDialog.getByRole('checkbox').first().check();
+    await groupDialog.getByRole('button', { name: '创建并开始聊天' }).click();
+    await expect(a.page.getByRole('heading', { level: 2, name: groupName })).toBeVisible();
+    await expect(a.page.getByText(/群聊 · 2 位成员/)).toBeVisible();
+    // Bob learns about the new group over conversation.updated, opens it,
+    // and sees Alice's group message arrive on his live socket.
+    const groupRowForBob = b.page.getByTestId('conversation-list').getByRole('listitem').filter({ hasText: groupName });
+    await expect(groupRowForBob).toBeVisible();
+    await groupRowForBob.click();
+    await expect(b.page.getByRole('heading', { level: 2, name: groupName })).toBeVisible();
+    await sendChat(a.page, '大家好，这是可可小队的第一条群消息');
+    await expect(b.page.getByTestId('message-list').getByText('大家好，这是可可小队的第一条群消息', { exact: true })).toBeVisible();
+    await sendChat(b.page, '群消息收到了，实时又清楚');
+    await expect(a.page.getByTestId('message-list').getByText('群消息收到了，实时又清楚', { exact: true })).toBeVisible();
+    // Owner-only group management opens with the real member list.
+    await a.page.getByRole('button', { name: '群聊设置' }).click();
+    const settings = a.page.getByRole('dialog', { name: groupName });
+    await expect(settings.getByTestId('member-list')).toContainText(alice.displayName);
+    await expect(settings.getByTestId('member-list')).toContainText(bob.displayName);
+    await expect(settings.getByText('群主', { exact: true })).toBeVisible();
+    await settings.getByRole('button', { name: '关闭群聊设置' }).click();
+    // Bob returns to the direct chat with Alice so his next message after her
+    // transport drop is the missed direct message verified below.
+    await b.page.getByTestId('conversation-list').getByRole('listitem').filter({ hasText: alice.displayName }).click();
+    await expect(b.page.getByRole('heading', { level: 2, name: alice.displayName })).toBeVisible();
+
     // Install a passive capture of Alice's real renderer WebSocket, then
     // reload to verify restoration via /me and obtain that socket handle.
     // Nothing is mocked: SocketClient and MainApp run their production code.
@@ -126,7 +158,7 @@ test('two real Electron clients register, befriend, chat live, and recover a mis
     });
     await a.page.reload();
     await expect(a.page.getByTestId('connection-status')).toHaveText('实时在线');
-    await a.page.getByTestId('conversation-list').getByRole('listitem').first().click();
+    await a.page.getByTestId('conversation-list').getByRole('listitem').filter({ hasText: bob.displayName }).click();
     const listBeforeDrop = a.page.getByTestId('message-list');
     await expect(listBeforeDrop.getByText('收到了 Alice，实时通道很顺畅', { exact: true })).toBeVisible();
     await expect(listBeforeDrop.getByText('你好 Bob，这是来自 Electron 的实时消息', { exact: true })).toBeVisible();
@@ -162,7 +194,7 @@ test('two real Electron clients register, befriend, chat live, and recover a mis
     // The reconciled message is durable, not just repainted in memory.
     await a.page.reload();
     await expect(a.page.getByTestId('connection-status')).toHaveText('实时在线');
-    await a.page.getByTestId('conversation-list').getByRole('listitem').first().click();
+    await a.page.getByTestId('conversation-list').getByRole('listitem').filter({ hasText: bob.displayName }).click();
     await expect(a.page.getByTestId('message-list').getByText(missed, { exact: true })).toBeVisible();
     await expect(a.page.getByTestId('message-list').getByText('你好 Bob，这是来自 Electron 的实时消息', { exact: true })).toBeVisible();
 
@@ -173,6 +205,19 @@ test('two real Electron clients register, befriend, chat live, and recover a mis
       await a.page.waitForTimeout(500);
       await a.page.screenshot({ path: screenshotPath });
     }
+
+    // Logout returns to the login form with the server address remembered;
+    // signing in again with the real Argon2-verified password restores access
+    // to both the direct chat and the group created in this test.
+    await a.page.getByRole('button', { name: '退出登录' }).click();
+    await expect(a.page.getByRole('tab', { name: '欢迎回来' })).toBeVisible();
+    await a.page.getByLabel('用户名').fill(alice.username);
+    await a.page.getByLabel('密码').fill(alice.password);
+    await a.page.getByRole('button', { name: '进入 Coco-IM' }).click();
+    await expect(a.page.getByTestId('connection-status')).toHaveText('实时在线');
+    await expect(a.page.getByTestId('conversation-list').getByRole('listitem').filter({ hasText: groupName })).toBeVisible();
+    await a.page.getByTestId('conversation-list').getByRole('listitem').filter({ hasText: bob.displayName }).click();
+    await expect(a.page.getByTestId('message-list').getByText(missed, { exact: true })).toBeVisible();
   } finally {
     // afterEach also closes on assertion failure; close now to release the
     // offline-emulated session as soon as the test ends.

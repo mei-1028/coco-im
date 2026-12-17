@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "oxlint src electron --deny-warnings",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "npm run build && playwright test"
   },
   "dependencies": {
     "react": "^19.2.0",

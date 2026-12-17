@@ -1,0 +1,68 @@
+{
+  "generated_at": "2026-12-17T14:07:02.496Z",
+  "target": "http://192.168.0.107:28080",
+  "run_id": "54fe146b",
+  "node": "v24.22.2",
+  "requirement": "NFR-PERF-02: one group with 200 members; at least 10,000 messages in one conversation with bounded pagination",
+  "expected": {
+    "users": 200,
+    "group_members": 200,
+    "messages": 10000,
+    "max_page_size": 200
+  },
+  "results": {
+    "registration": {
+      "users": 200,
+      "elapsed_ms": 3786.2
+    },
+    "group": {
+      "members_read_back": 200,
+      "owner_is_first_user": true,
+      "create_elapsed_ms": 47.89
+    },
+    "async_baseline": {
+      "outbox_pending": 0,
+      "outbox_published": 10386,
+      "processed": 10386
+    },
+    "burst_send": {
+      "messages_acked": 10000,
+      "consecutive_seq_1_to_10000": true,
+      "elapsed_ms": 38704.87,
+      "average_ms_per_message": 3.87
+    },
+    "history_pagination": {
+      "read_as_non_owner_member": true,
+      "backward_pages": 50,
+      "forward_pages": 50,
+      "unique_messages_backward": 10000,
+      "unique_messages_forward": 10000,
+      "backward_complete_and_ordered": true,
+      "forward_complete_and_ordered": true,
+      "max_page_size_observed": 200,
+      "max_page_size_allowed": 200,
+      "pagination_elapsed_ms": 392.49
+    },
+    "async_drain": {
+      "outbox_pending_after": 0,
+      "published_delta": 10000,
+      "processed_delta": 10000,
+      "dependency_checks": {
+        "postgres": "up",
+        "redis": "up",
+        "rabbitmq": "up"
+      },
+      "elapsed_until_drained_ms": 22164.17
+    },
+    "total_elapsed_ms": 65108.98
+  },
+  "passed": true,
+  "checks": {
+    "group_200_members": true,
+    "ten_thousand_acks_consecutive": true,
+    "backward_pagination_complete": true,
+    "forward_pagination_complete": true,
+    "bounded_page_size": true,
+    "async_events_fully_drained": true
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "generated_at": "2026-12-17T14:24:13.361Z",
+  "repository_tracked_files": 80,
+  "git_history_files_scanned": 71,
+  "text_files_content_scanned": 77,
+  "binary_or_lock_files_allowlisted": 2,
+  "env_files_tracked": [],
+  "gitignore_missing_rules": [],
+  "findings": [],
+  "checks": {
+    "no_forbidden_files_in_tree_or_history": true,
+    "no_high_confidence_secrets_in_tracked_text": true,
+    "only_env_example_tracked": true,
+    "required_gitignore_rules_present": true
+  },
+  "notes": [
+    "Only the tracked snapshot and reachable git history filenames/content are inspected. Runtime secrets remain server-side with 0600 permissions and are never read into this repository.",
+    "Binary images and npm lockfile integrity hashes are excluded from text-pattern scanning; the UI screenshot is a reviewed test artifact with no credentials.",
+    "Test fixtures contain only generated or obviously non-production values; auth/security tests execute real password hashing and token rejection."
+  ],
+  "passed": true
+}

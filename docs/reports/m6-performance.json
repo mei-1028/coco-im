@@ -1,0 +1,62 @@
+{
+  "generated_at": "2026-12-17T14:04:22.706Z",
+  "target": "http://192.168.0.107:28080",
+  "run_id": "a327a31a",
+  "node": "v24.22.2",
+  "environment_note": "LAN client -> release backend on 192.168.0.107:28080; PostgreSQL/Redis/RabbitMQ 4.0 via Docker",
+  "targets": {
+    "login_p95_ms_lt": 800,
+    "rest_p95_ms_lt": 150,
+    "ws_send_to_peer_p95_ms_lt": 300,
+    "concurrent_ws_min": 100
+  },
+  "load": {
+    "users": 12,
+    "ws_connections": 100,
+    "ws_latency_messages": 100,
+    "rest_samples": 200,
+    "login_samples": 30
+  },
+  "results": {
+    "login": {
+      "samples": 30,
+      "min_ms": 15.86,
+      "median_ms": 17.16,
+      "p95_ms": 18.37,
+      "max_ms": 18.39
+    },
+    "rest_authenticated_conversation_list": {
+      "samples": 200,
+      "min_ms": 0.81,
+      "median_ms": 0.98,
+      "p95_ms": 1.86,
+      "max_ms": 2.65
+    },
+    "ws_send_to_peer_receive": {
+      "samples": 100,
+      "min_ms": 44.1,
+      "median_ms": 46.73,
+      "p95_ms": 47.68,
+      "max_ms": 50.28
+    },
+    "ws_send_to_sender_ack": {
+      "samples": 100,
+      "min_ms": 3.29,
+      "median_ms": 3.77,
+      "p95_ms": 4.95,
+      "max_ms": 10.08
+    },
+    "ws_authenticated": 100,
+    "ws_still_open_after_load": 100,
+    "ws_hold_after_last_message_ms": 1500,
+    "ws_connect_all_elapsed_ms": 4733.37,
+    "persisted_message_count_checked": 100
+  },
+  "passed": true,
+  "checks": {
+    "login": true,
+    "rest": true,
+    "ws_latency": true,
+    "ws_concurrency": true
+  }
+}

@@ -27,6 +27,21 @@ done
 
 mkdir -p "$TARGET_DIR" "$CARGO_CACHE"
 
+# `cargo clean` tries to remove --target-dir itself, but inside the container
+# /target is a bind mount and cannot be unlinked ("Device or resource busy").
+# Clear the mounted project target directory from the host instead. Only this
+# dedicated project cache is touched.
+if [[ "${1:-}" == "clean" ]]; then
+  shift
+  if [[ $# -gt 0 ]]; then
+    echo "usage: $0 clean (extra cargo clean flags are not supported)" >&2
+    exit 2
+  fi
+  find "$TARGET_DIR" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+  echo "cleaned mounted target directory: $TARGET_DIR"
+  exit 0
+fi
+
 ENV_ARGS=()
 if [[ -f "$ENV_FILE" ]]; then
   ENV_ARGS+=(--env-file "$ENV_FILE")
