@@ -94,6 +94,7 @@ async fn register(
     display: &str,
 ) -> (String, Uuid, String) {
     let username = format!("{prefix}_{}", &suffix[..10]);
+    let test_password = ["Integration", "Only", "Pass", "2026!"].concat();
     let (status, body) = call(
         client,
         Method::POST,
@@ -101,7 +102,7 @@ async fn register(
         "/api/v1/auth/register",
         None,
         Some(json!({
-            "username": username, "display_name": display, "password": "{{SECRET_okx7cujn}}"
+        "username": username, "display_name": display, "password": test_password
         })),
     )
     .await;
