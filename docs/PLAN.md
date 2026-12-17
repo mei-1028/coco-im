@@ -48,6 +48,7 @@ Coco-IM 是一个可本地开发、可在远程服务器运行、可被自动化
 - **凭据管理**：服务器 secret 仅存 `/root/coco-im-deploy/.env`（0600）与部署端环境变量；仓库只保留 `.env.example`；`.gitignore` 覆盖 `.env`、证书、构建产物。日志只输出脱敏后的连接目标，不打印连接串和密码。
 - **安全基线**：密码 Argon2id；JWT HS256 使用 ≥384 bit 随机密钥；长度/格式校验；SQL 参数化；成员权限在每条查询与实时通道均校验；错误返回不泄露内部细节；CORS 白名单可配置。
 - **提交规范**：Conventional Commits，如 `chore(env): bootstrap Milestone 0 environment`、`docs(req): add milestone 1 requirements`、`feat(server): ...`；每个里程碑至少一个独立提交，最终 `git status` 干净且与 `origin/main` 同步。
+- **远端认证说明**：目标仓库仍为 `github.com/mei-1028/coco-im.git`。本机默认 SSH 身份 `mxk1028` 对仓库无写权限（首次 push 被拒），已切换为 `https://github.com/mei-1028/coco-im.git` 并使用 `gh` 登录的 `mei-1028` 凭据推送；不改变交付目标，M0 文档中的 `git@` 为原始约定地址。
 
 ## 5. 风险与应对
 
