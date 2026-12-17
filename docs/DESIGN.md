@@ -367,7 +367,7 @@ CHECK 约束绑定 kind 与字段：direct 必须 name IS NULL 且 a/b 非空；
 | 越权/IDOR | 身份只取 JWT；每个会话子操作统一 `active_member` 校验；单聊发送额外校验当前好友；WS 每命令同服务校验；不可见资源用 404/403 且无内容 |
 | 注入 | SQLx 绑定参数；不拼 SQL；正文仅纯文本，React 文本节点渲染；禁止 `dangerouslySetInnerHTML`；Electron 禁止远程内容/Node 集成 |
 | 输入滥用 | serde 严格类型、`deny_unknown_fields`、UUID/枚举/长度/范围、请求体/WS 帧上限；分页上限；不信任客户端用户 ID 与 seq |
-| 传输/网络暴露 | 依赖端口仅绑定服务器 `127.0.0.1`；应用对外 18080；CORS 显式白名单开发源（`localhost/127.0.0.1:5173,4173`）与 Electron `null` 源，不使用带凭据的 `*`；生产公网部署应前置 TLS 反向代理 |
+| 传输/网络暴露 | 依赖端口仅绑定服务器 `127.0.0.1`；应用对外 28080（M3 实测 18080 已被既有无关 Docker 服务占用，见 M3 Review）；CORS 显式白名单开发源（`localhost/127.0.0.1:5173,4173`）与 Electron `null` 源，不使用带凭据的 `*`；生产公网部署应前置 TLS 反向代理 |
 | 凭据/配置 | 真实值只在服务器 `/root/coco-im-deploy/.env`（0600）或运行环境；仓库只有 `.env.example` 占位；`.gitignore` 排除 `.env*`（保留 example）；不将密钥写入二进制或设计文档 |
 | 日志/错误 | tracing 字段白名单；仅记录 method/path/status/latency/user_id/消息 ID/错误类别；URL 只输出 scheme+host 或依赖名；内部错误返回 request_id，不返回原始 DB/broker 文本；outbox `last_error` 截断脱敏 |
 | Electron 桌面 | `contextIsolation=true`、`sandbox=true`、`nodeIntegration=false`；preload 只暴露只读版本信息；拒绝 `window.open`/外部导航，CSP 限制脚本/连接源；渲染层无 Node 能力 |
@@ -379,7 +379,7 @@ CHECK 约束绑定 kind 与字段：direct 必须 name IS NULL 且 a/b 非空；
 - **重启恢复**：PG 卷持久化消息/水位/outbox；Redis 键可丢（在线状态自动重建/过期）；MQ 持久队列加卷；Publisher/Consumer 重启继续 pending/未 ack；WebSocket 全部重连 + 增量补拉。
 - **容量与单实例约束**：Hub 仅本进程；需求为单后端实例。DB 连接池上限约 10–16；WS 每连接仅一个读任务+一个写任务+一个出站通道；100 并发连接可承受。未来多实例需共享网关/跨节点路由（本期非目标）。
 - **结构化日志**：启动（bind、依赖就绪状态、版本）、HTTP 请求摘要、WS connect/auth ok/fail/close/reason、消息提交（message_id,conversation_id,seq；不记录 content）、outbox 发布失败类别/重试、consumer 处理与去重、优雅关停。`RUST_LOG` 控制过滤；默认不开启 sqlx 语句/参数 trace。
-- **部署**：服务器 `deploy/docker-compose.yml`（项目名 `coco-im-prod`）运行独立 PG/Redis/RabbitMQ 容器与卷，宿主端口仅 loopback。后端在远程 `rust:1.98.1-bookworm` 容器内编译到 `/root/coco-im-target`；运行产物可按 M6 脚本在服务器启动并接入同网络/环境文件，APP 监听 `0.0.0.0:18080`（或经宿主机端口映射）。代理仅用于安装/拉镜像/取依赖，不写入仓库；部署重复执行幂等，数据卷不随重部署删除。最终可复现步骤写入 README。
+- **部署**：服务器 `deploy/docker-compose.yml`（项目名 `coco-im-prod`）运行独立 PG/Redis/RabbitMQ 容器与卷，宿主端口仅 loopback。后端在远程 `coco-rust:1.98.1`（官方 `rust:1.98.1-bookworm` 加 rustfmt/clippy 组件）容器内编译到 `/root/coco-im-target`；运行产物可按 M6 脚本在服务器启动并接入同网络/环境文件，APP 监听 `0.0.0.0:28080`（或经宿主机端口映射）。代理仅用于安装/拉镜像/取依赖，不写入仓库；部署重复执行幂等，数据卷不随重部署删除。最终可复现步骤写入 README。
 
 ## 11. Electron 客户端设计
 
@@ -391,7 +391,7 @@ CHECK 约束绑定 kind 与字段：direct 必须 name IS NULL 且 a/b 非空；
 
 ### 11.2 状态与关键行为
 
-- **配置**：`VITE_API_BASE_URL` 构建时覆盖，默认 `http://127.0.0.1:18080`；可在登录页展开“服务器设置”并持久化非敏感 URL 到 `localStorage`，校验 http(s) 后使用。渲染层纯浏览器运行时可工作（开发/自动化），仅桌面壳用 Electron。
+- **配置**：`VITE_API_BASE_URL` 构建时覆盖，默认 `http://127.0.0.1:28080`；可在登录页展开“服务器设置”并持久化非敏感 URL 到 `localStorage`，校验 http(s) 后使用。渲染层纯浏览器运行时可工作（开发/自动化），仅桌面壳用 Electron。
 - **认证**：token 仅存内存 + `sessionStorage`；启动恢复后调用 `/me` 验证，401 清理并回登录；登出清 token、socket、状态。表单显示字段错误/统一登录错误；提交期间防重复。
 - **布局**：中文桌面三栏——左侧品牌/导航（会话、联系人、群组/申请徽标、本人资料、连接状态）；中间对应列表/搜索/申请/创建群表单；右侧聊天区或空状态。1024–1440px 自适应，键盘可达（语义 button/label、焦点可见、Enter 发送、Shift+Enter 换行、空输入忽略）。视觉采用暖白底、墨绿主色、珊瑚强调与细腻层次/留白，避免堆砌通用组件库模板。
 - **目录**：联系人页精确搜索并显示关系状态/发送申请；待处理申请接受/拒绝；好友列表含在线点与删除；会话列表 unread badge、最后消息、时间、空/加载/错误态；群组可从好友多选创建、查看成员/群主、按角色提供加人/移除/退出/转让操作，错误以中文提示。

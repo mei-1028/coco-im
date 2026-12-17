@@ -7,8 +7,9 @@ set -euo pipefail
 SRC_ROOT="${COCO_SRC_ROOT:-/root/coco-im-src}"
 TARGET_DIR="${COCO_CARGO_TARGET_DIR:-/root/coco-im-target}"
 CARGO_CACHE="${COCO_CARGO_CACHE:-/root/coco-im-cargo-cache}"
-RUST_IMAGE="${COCO_RUST_IMAGE:-rust:1.98.1-bookworm}"
+RUST_IMAGE="${COCO_RUST_IMAGE:-coco-rust:1.98.1}"
 CARGO_BIN="${COCO_CARGO_BIN:-/usr/local/cargo/bin/cargo}"
+ENV_FILE="${COCO_ENV_FILE:-/root/coco-im-deploy/.env}"
 
 if [[ $# -eq 0 ]]; then
   echo "usage: $0 <cargo-subcommand> [args...]" >&2
@@ -26,11 +27,18 @@ done
 
 mkdir -p "$TARGET_DIR" "$CARGO_CACHE"
 
+ENV_ARGS=()
+if [[ -f "$ENV_FILE" ]]; then
+  ENV_ARGS+=(--env-file "$ENV_FILE")
+fi
+
 exec docker run --rm --network host \
   --user "$(id -u):$(id -g)" \
+  "${ENV_ARGS[@]}" \
   --env CARGO_HOME=/cargo-cache \
   --env CARGO_TARGET_DIR=/target \
   --env CARGO_TERM_COLOR=never \
+  --env CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}" \
   --env RUST_BACKTRACE=1 \
   "${PROXY_ENV[@]}" \
   -v "$SRC_ROOT":/src \
