@@ -116,11 +116,11 @@ Invoke-RestMethod http://192.168.0.107:28080/health/live
 Invoke-RestMethod http://192.168.0.107:28080/health/ready
 ```
 
-实测返回（发布版）：
+实测返回（发布版，最终验收时点）：
 
 ```json
 {"status":"ready","checks":{"postgres":"up","redis":"up","rabbitmq":"up"},
- "async":{"outbox_pending":0,"outbox_published":20396,"processed":20396}}
+ "async":{"outbox_pending":0,"outbox_published":20501,"processed":20501}}
 ```
 
 `live` 不访问依赖；`ready` 逐项探测 PostgreSQL `SELECT 1`、Redis `PING`、broker 轻量通道，全部可用 HTTP 200/`ready`，否则 HTTP 503/`degraded`；`async` 是待发布/已发布/已消费投影计数。实测停止项目自有 Redis 时返回 503 `redis:"down"`，恢复容器后重新返回 200/`up`（见 M6 Review）。
@@ -197,7 +197,7 @@ $env:COCO_E2E_SCREENSHOT=(Join-Path (Resolve-Path ..) 'docs\screenshots\m5-elect
 npm run test:e2e
 ```
 
-`test:e2e` 先构建，再用 Playwright 实际启动两个隔离 `userData` 的 Electron 进程（非 mock、非纯 HTTP）：真实 UI 注册甲乙两个随机账号（密码运行时 CSPRNG，Argon2 在服务端）→ 甲联系人搜索加乙 → 乙实时收到申请并接受 → 双向 WebSocket 实时单聊 ack/送达 → 甲弹窗创建群选乙，群主打开群设置查看成员 → 群内双向实时消息 → 甲断网且真实 WebSocket 关闭，状态“重连中”，乙保持在线发送离线消息 → 恢复网络，不点击手动重试，SocketClient 自动重连重新认证，MainApp 按 seq 增量补拉，离线消息仅 1 条且无 pending → reload 后历史仍从服务器加载 → 退出登录，在保留服务器地址的登录页重新输入账号密码，成功回到双会话（单聊+群聊）。实测 **1 passed**（发布版后端约 6s）。
+`test:e2e` 先构建，再用 Playwright 实际启动两个隔离 `userData` 的 Electron 进程（非 mock、非纯 HTTP）：真实 UI 注册甲乙两个随机账号（密码运行时 CSPRNG，Argon2 在服务端）→ 甲联系人搜索加乙 → 乙实时收到申请并接受 → 双向 WebSocket 实时单聊 ack/送达 → 甲弹窗创建群选乙，群主打开群设置查看成员 → 群内双向实时消息 → 甲断网且真实 WebSocket 关闭，状态“重连中”，乙保持在线发送离线消息 → 恢复网络，不点击手动重试，SocketClient 自动重连重新认证，MainApp 按 seq 增量补拉，离线消息仅 1 条且无 pending → reload 后历史仍从服务器加载 → 退出登录，在保留服务器地址的登录页重新输入账号密码，成功回到双会话（单聊+群聊）。实测 **1 passed**（发布版后端约 6–7s）。
 
 说明：测试用 Electron session offline 模拟网络故障，但 Chromium 不会主动切断已建立的长连接，因此测试显式关闭捕获的真实渲染层 WebSocket 来模拟传输中断；之后重连、认证、补拉全为生产代码。测试产生的随机账号/群/消息仅用于验收。
 
@@ -229,7 +229,7 @@ node scripts/check-design.mjs
 | 10,000 事件 Outbox→broker→幂等投影追平 | **10,000 published + 10,000 processed, pending 0** | 最终一致 |
 | Redis 故障降级/恢复 | 停止项目自有 Redis 后 ready **503 degraded(redis down)**；恢复容器后 **200 ready** | 不谎报就绪 |
 | 客户端单测/组件测试 | **31 passed** | 全通过 |
-| Electron 真实桌面 E2E | **1 passed**（约 6s） | 全通过 |
+| Electron 真实桌面 E2E | **1 passed**（约 6–7s） | 全通过 |
 | 后端 fmt/clippy/test | **exit 0 / exit 0 / 9 passed** | 全通过 |
 
 性能由开发机 LAN 到服务器 release 进程测得，具体数值随负载波动，以 JSON 报告为准。容量测试的 10,000 消息在一个 200 人群内由 owner 通过 WS 分批发送（每批 200），逐条 ACK seq 连续 1..10000；随后由非群主成员用普通 REST 历史分页从两个方向校验全部消息完整有序，并等待异步投影积压清零。测试只追加随机账号/数据，不删除已有业务数据或容器。

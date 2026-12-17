@@ -6,7 +6,10 @@ param(
   [switch]$Clean
 )
 
-$ErrorActionPreference = "Stop"
+# Windows PowerShell turns native stderr (Cargo writes progress there) into
+# ErrorRecords. Keep native output non-terminating and check exit codes below.
+$ErrorActionPreference = "Continue"
+$PSNativeCommandUseErrorActionPreference = $false
 $root = Split-Path -Parent $PSScriptRoot
 $sshOptions = @("-o", "BatchMode=yes")
 
